@@ -21,6 +21,13 @@
                             </div>
                         </div>
 
+                        <t t-if="delete_blocked">
+                            <div class="alert alert-warning" role="alert">
+                                <t t-if="not ((request.context.get('lang') or '').startswith('en'))">Este baralho já foi comprado e não pode ser apagado. Podes retirá-lo da venda; quem comprou mantém o acesso.</t>
+                                <t t-else="">This deck has already been bought and cannot be deleted. You can unlist it so it is no longer for sale; buyers keep their access.</t>
+                            </div>
+                        </t>
+
                         <t t-if="not decks">
                             <div class="alert alert-info">
                                 You don't have any decks yet. Click <strong>New Deck</strong> to create one.

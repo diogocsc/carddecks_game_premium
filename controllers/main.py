@@ -2,7 +2,7 @@
 
 from odoo import http
 from odoo.http import request
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, UserError
 
 
 class PremiumDecksController(http.Controller):
@@ -41,7 +41,8 @@ class PremiumDecksController(http.Controller):
         )
         return request.render(
             "carddecks_game_premium.my_decks_page",
-            {"decks": decks, "user": user},
+            {"decks": decks, "user": user,
+             "delete_blocked": bool(kwargs.get("delete_blocked"))},
         )
 
     @http.route("/my/deck/new", type="http", auth="user", website=True, methods=["GET", "POST"])
@@ -137,9 +138,20 @@ class PremiumDecksController(http.Controller):
         deck = self._get_owned_deck(deck_id)
         if not deck:
             return request.not_found()
-        # Delete cards first to avoid constraint issues on some setups
-        deck.cards.sudo().unlink()
-        deck.sudo().unlink()
+        # A bought deck cannot be deleted (marketplace guard on
+        # unlink). Check BEFORE deleting cards, otherwise the cards
+        # would be gone while the deck survives. Dynamic lookup:
+        # this module does not depend on carddecks_marketplace.
+        has_buyers = getattr(deck, "marketplace_has_buyers", None)
+        if has_buyers and has_buyers():
+            return request.redirect("/my/decks?delete_blocked=1")
+        try:
+            # Delete cards first to avoid constraint issues
+            deck.cards.sudo().unlink()
+            deck.sudo().unlink()
+        except UserError:
+            request.env.cr.rollback()
+            return request.redirect("/my/decks?delete_blocked=1")
         return request.redirect("/my/decks")
 
     @http.route(
