@@ -123,11 +123,17 @@ class PremiumDecksController(http.Controller):
             "listing_status": post.get("listing_status") or deck.listing_status,
             "sale_price": float(post.get("sale_price") or 0.0),
         }
-        # If the owner requests public visibility, require approval
-        # cycle. An admin editing someone else's deck keeps its
-        # current approval state instead of unpublishing it.
-        if write_vals["is_public"] and not self._is_admin():
-            write_vals["approval_status"] = "draft"
+        # Approval: model only starts a cycle on False -> True.
+        # Coherent listing: public+approved never stays Private.
+        if write_vals["is_public"] and write_vals["listing_status"] in (
+                "private", "unlisted", False):
+            if deck.approval_status in (False, "approved") or self._is_admin():
+                write_vals["listing_status"] = (
+                    "listed_premium" if deck.deck_type == "premium"
+                    else "listed_free")
+        if not write_vals["is_public"] and write_vals["listing_status"] in (
+                "listed_free", "listed_premium"):
+            write_vals["listing_status"] = "private"
         deck.sudo().write(write_vals)
 
         # Add new cards (optional)
