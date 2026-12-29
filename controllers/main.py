@@ -6,20 +6,27 @@ from odoo.exceptions import AccessError, UserError
 
 
 class PremiumDecksController(http.Controller):
+    def _is_admin(self):
+        return request.env.user.has_group("base.group_system")
+
     def _require_premium(self):
         user = request.env.user
         if user._is_public():
             raise AccessError("Authentication required")
+        if self._is_admin():
+            # Admins may edit any deck, premium or not.
+            return request.env["user.subscription"].sudo().get_user_subscription(user.id)
         subscription = request.env["user.subscription"].sudo().get_user_subscription(user.id)
         if not request.env["user.subscription"].sudo().user_has_premium_access(user.id):
             raise AccessError("Premium subscription required")
         return subscription
 
-    def _get_owned_deck(self, deck_id):
+    def _get_owned_deck(self, deck_id, allow_admin=False):
         deck = request.env["carddecks.deck"].sudo().browse(int(deck_id))
         if not deck.exists():
             return None
-        if deck.creator_user_id.id != request.env.user.id:
+        if deck.creator_user_id.id != request.env.user.id and not (
+                allow_admin and self._is_admin()):
             raise AccessError("Not your deck")
         return deck
 
@@ -91,7 +98,7 @@ class PremiumDecksController(http.Controller):
     @http.route("/my/deck/<int:deck_id>/edit", type="http", auth="user", website=True, methods=["GET", "POST"])
     def deck_edit(self, deck_id, **post):
         self._require_premium()
-        deck = self._get_owned_deck(deck_id)
+        deck = self._get_owned_deck(deck_id, allow_admin=True)
         if not deck:
             return request.not_found()
 
@@ -116,8 +123,10 @@ class PremiumDecksController(http.Controller):
             "listing_status": post.get("listing_status") or deck.listing_status,
             "sale_price": float(post.get("sale_price") or 0.0),
         }
-        # If user requests public visibility, require approval cycle
-        if write_vals["is_public"]:
+        # If the owner requests public visibility, require approval
+        # cycle. An admin editing someone else's deck keeps its
+        # current approval state instead of unpublishing it.
+        if write_vals["is_public"] and not self._is_admin():
             write_vals["approval_status"] = "draft"
         deck.sudo().write(write_vals)
 
@@ -130,6 +139,8 @@ class PremiumDecksController(http.Controller):
                 if text:
                     Card.create({"cardText": text, "deck": deck.id})
 
+        if deck.creator_user_id.id != request.env.user.id:
+            return request.redirect(f"/my/deck/{deck.id}/edit")
         return request.redirect("/my/decks")
 
     @http.route("/my/deck/<int:deck_id>/delete", type="http", auth="user", website=True, methods=["POST"])
@@ -163,7 +174,7 @@ class PremiumDecksController(http.Controller):
     )
     def card_edit(self, deck_id, card_id, **post):
         self._require_premium()
-        deck = self._get_owned_deck(deck_id)
+        deck = self._get_owned_deck(deck_id, allow_admin=True)
         if not deck:
             return request.not_found()
         card = self._get_owned_card(deck, card_id)
@@ -197,7 +208,7 @@ class PremiumDecksController(http.Controller):
     )
     def card_delete(self, deck_id, card_id, **post):
         self._require_premium()
-        deck = self._get_owned_deck(deck_id)
+        deck = self._get_owned_deck(deck_id, allow_admin=True)
         if not deck:
             return request.not_found()
         card = self._get_owned_card(deck, card_id)
