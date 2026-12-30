@@ -11,19 +11,19 @@
                                     <div class="card-body p-4 p-md-5 text-center">
                                         <div class="display-6 mb-3">✨</div>
                                         <t t-if="not ((request.context.get('lang') or '').startswith('en'))">
-                                            <h1 class="h3 mb-3">Os Meus Baralhos é uma funcionalidade Premium</h1>
-                                            <p class="text-muted mb-4">Com o plano Premium podes criar, editar, publicar e gerir os teus próprios baralhos. Faz upgrade para desbloquear esta área.</p>
+                                            <h1 class="h3 mb-3">Limite do plano Free atingido</h1>
+                                            <p class="text-muted mb-4">No plano Free podes criar até <span t-esc="free_deck_limit"/> baralhos manualmente. Faz upgrade para Premium para criar sem limite e usar IA.</p>
                                             <div class="d-flex flex-wrap justify-content-center gap-2">
                                                 <a href="/subscription" class="btn btn-primary btn-lg">Fazer upgrade para Premium</a>
-                                                <a href="/decks" class="btn btn-outline-secondary btn-lg">Voltar aos baralhos</a>
+                                                <a href="/my/decks" class="btn btn-outline-secondary btn-lg">Os Meus Baralhos</a>
                                             </div>
                                         </t>
                                         <t t-else="">
-                                            <h1 class="h3 mb-3">My Decks is a Premium feature</h1>
-                                            <p class="text-muted mb-4">With Premium you can create, edit, publish and manage your own decks. Upgrade to unlock this area.</p>
+                                            <h1 class="h3 mb-3">Free plan limit reached</h1>
+                                            <p class="text-muted mb-4">On the Free plan you can create up to <span t-esc="free_deck_limit"/> decks manually. Upgrade to Premium for unlimited decks and AI generation.</p>
                                             <div class="d-flex flex-wrap justify-content-center gap-2">
                                                 <a href="/subscription" class="btn btn-primary btn-lg">Upgrade to Premium</a>
-                                                <a href="/decks" class="btn btn-outline-secondary btn-lg">Back to decks</a>
+                                                <a href="/my/decks" class="btn btn-outline-secondary btn-lg">My Decks</a>
                                             </div>
                                         </t>
                                     </div>
@@ -46,7 +46,7 @@
                                 <p class="text-muted mb-0">Create, edit, delete and publish your decks.</p>
                             </div>
                             <div class="d-flex gap-2">
-                                <a t-if="is_premium" href="/my/deck/new" class="btn btn-success">
+                                <a t-if="can_create" href="/my/deck/new" class="btn btn-success">
                                     <i class="fa fa-plus me-1"></i>New Deck
                                 </a>
                                 <a href="/decks" class="btn btn-outline-secondary">
@@ -63,16 +63,15 @@
                         </t>
 
                         <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
-                        <div t-if="not is_premium" class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2" role="alert">
+                        <div t-if="not is_premium" class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2" role="alert">
                             <span>
-                                <t t-if="is_en">Creating and managing your own decks is a Premium feature. Your purchased and played decks are below.</t>
-                                <t t-else="">Criar e gerir os teus próprios baralhos é uma funcionalidade Premium. Os teus baralhos comprados e jogados estão abaixo.</t>
+                                <t t-if="is_en">Free plan: <span t-esc="created_deck_count"/>/<span t-esc="free_deck_limit"/> decks created manually. Premium gives unlimited decks and AI generation.</t>
+                                <t t-else="">Plano Free: <span t-esc="created_deck_count"/>/<span t-esc="free_deck_limit"/> baralhos criados manualmente. O Premium dá baralhos sem limite e geração com IA.</t>
                             </span>
                             <a href="/subscription" class="btn btn-primary btn-sm">
                                 <t t-if="is_en">Upgrade to Premium</t><t t-else="">Fazer upgrade para Premium</t>
                             </a>
                         </div>
-
                         <h2 class="h4 mt-4 mb-3"><i class="fa fa-pencil-square-o me-1"></i><t t-if="is_en">Created by me</t><t t-else="">Criados por mim</t></h2>
                         <t t-if="not decks">
                             <div class="alert alert-info">
@@ -106,10 +105,10 @@
                                             </div>
 
                                             <div class="d-flex gap-2">
-                                                <a t-if="is_premium" t-attf-href="/my/deck/#{deck.id}/edit" class="btn btn-primary btn-sm w-100 my-deck-edit-link">
+                                                <a t-attf-href="/my/deck/#{deck.id}/edit" class="btn btn-primary btn-sm w-100 my-deck-edit-link">
                                                     <i class="fa fa-edit me-1"></i>Edit
                                                 </a>
-                                                <form t-if="is_premium" t-attf-action="/my/deck/#{deck.id}/delete" method="post" class="w-100"
+                                                <form t-attf-action="/my/deck/#{deck.id}/delete" method="post" class="w-100"
                                                       onsubmit="return confirm('Delete this deck and all its cards?');">
                                                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                                                     <button type="submit" class="btn btn-outline-danger btn-sm w-100">

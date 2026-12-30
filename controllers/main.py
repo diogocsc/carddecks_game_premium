@@ -9,17 +9,19 @@ class PremiumDecksController(http.Controller):
     def _is_admin(self):
         return request.env.user.has_group("base.group_system")
 
-    def _require_premium(self):
-        user = request.env.user
-        if user._is_public():
-            raise AccessError("Authentication required")
-        if self._is_admin():
-            # Admins may edit any deck, premium or not.
-            return request.env["user.subscription"].sudo().get_user_subscription(user.id)
-        subscription = request.env["user.subscription"].sudo().get_user_subscription(user.id)
-        if not request.env["user.subscription"].sudo().user_has_premium_access(user.id):
-            raise AccessError("Premium subscription required")
-        return subscription
+    def _is_premium(self):
+        return self._is_admin() or request.env[
+            "user.subscription"].sudo().user_has_premium_access(
+                request.env.user.id)
+
+    def _deck_limit_values(self):
+        Deck = request.env["carddecks.deck"].sudo()
+        return {
+            "is_premium": self._is_premium(),
+            "can_create": Deck.can_user_create_deck(request.env.user),
+            "free_deck_limit": Deck.free_deck_limit(),
+            "created_deck_count": Deck.user_created_deck_count(request.env.user),
+        }
 
     def _get_owned_deck(self, deck_id, allow_admin=False):
         deck = request.env["carddecks.deck"].sudo().browse(int(deck_id))
@@ -41,8 +43,8 @@ class PremiumDecksController(http.Controller):
     @http.route("/my/decks", type="http", auth="user", website=True)
     def my_decks(self, **kwargs):
         user = request.env.user
-        is_premium = self._is_admin() or request.env[
-            "user.subscription"].sudo().user_has_premium_access(user.id)
+        limit_values = self._deck_limit_values()
+        is_premium = limit_values["is_premium"]
         decks = request.env["carddecks.deck"].sudo().search(
             [("creator_user_id", "=", user.id)],
             order="creation_date desc, id desc",
@@ -75,15 +77,19 @@ class PremiumDecksController(http.Controller):
         return request.render(
             "carddecks_game_premium.my_decks_page",
             {"decks": decks, "purchased_decks": purchased_decks,
-             "played_decks": played_decks, "is_premium": is_premium,
+             "played_decks": played_decks, **limit_values,
              "user": user,
              "delete_blocked": bool(kwargs.get("delete_blocked"))},
         )
 
     @http.route("/my/deck/new", type="http", auth="user", website=True, methods=["GET", "POST"])
     def deck_new(self, **post):
-        self._require_premium()
         user = request.env.user
+        limit_values = self._deck_limit_values()
+        if not limit_values["can_create"]:
+            return request.render(
+                "carddecks_game_premium.premium_required_page",
+                {**limit_values, "limit_reached": True})
 
         if request.httprequest.method == "GET":
             categories = request.env["carddecks.category"].sudo().search([])
@@ -94,6 +100,7 @@ class PremiumDecksController(http.Controller):
                     "deck": None,
                     "categories": categories,
                     "user": user,
+                    **limit_values,
                 },
             )
 
@@ -125,7 +132,6 @@ class PremiumDecksController(http.Controller):
 
     @http.route("/my/deck/<int:deck_id>/edit", type="http", auth="user", website=True, methods=["GET", "POST"])
     def deck_edit(self, deck_id, **post):
-        self._require_premium()
         deck = self._get_owned_deck(deck_id, allow_admin=True)
         if not deck:
             return request.not_found()
@@ -179,7 +185,6 @@ class PremiumDecksController(http.Controller):
 
     @http.route("/my/deck/<int:deck_id>/delete", type="http", auth="user", website=True, methods=["POST"])
     def deck_delete(self, deck_id, **post):
-        self._require_premium()
         deck = self._get_owned_deck(deck_id)
         if not deck:
             return request.not_found()
@@ -207,7 +212,6 @@ class PremiumDecksController(http.Controller):
         methods=["GET", "POST"],
     )
     def card_edit(self, deck_id, card_id, **post):
-        self._require_premium()
         deck = self._get_owned_deck(deck_id, allow_admin=True)
         if not deck:
             return request.not_found()
@@ -241,7 +245,6 @@ class PremiumDecksController(http.Controller):
         methods=["POST"],
     )
     def card_delete(self, deck_id, card_id, **post):
-        self._require_premium()
         deck = self._get_owned_deck(deck_id, allow_admin=True)
         if not deck:
             return request.not_found()
