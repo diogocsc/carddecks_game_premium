@@ -23,6 +23,20 @@ class PremiumDecksController(http.Controller):
             "created_deck_count": Deck.user_created_deck_count(request.env.user),
         }
 
+    def _listing_values(self, post, deck=None):
+        """Free: only Listed (Free)/Unlisted, driving is_public.
+
+        Premium/admin keep every listing status. A tampered Free
+        value is passed through so the model rejects it.
+        """
+        listing = post.get("listing_status") or (
+            deck.listing_status if deck else "unlisted")
+        if self._is_premium():
+            return listing, bool(post.get("is_public"))
+        if listing == "private":
+            listing = "unlisted"
+        return listing, listing == "listed_free"
+
     def _get_owned_deck(self, deck_id, allow_admin=False):
         deck = request.env["carddecks.deck"].sudo().browse(int(deck_id))
         if not deck.exists():
@@ -104,6 +118,7 @@ class PremiumDecksController(http.Controller):
                 },
             )
 
+        listing_status, is_public = self._listing_values(post)
         values = {
             "name": (post.get("name") or "").strip(),
             "description": (post.get("description") or "").strip(),
@@ -111,9 +126,9 @@ class PremiumDecksController(http.Controller):
             "url": (post.get("url") or "").strip() or False,
             "creator_user_id": user.id,
             "is_user_created": True,
-            "is_public": bool(post.get("is_public")),
-            "approval_status": "draft" if post.get("is_public") else "approved",
-            "listing_status": post.get("listing_status") or "private",
+            "is_public": is_public,
+            "approval_status": "draft" if is_public else "approved",
+            "listing_status": listing_status,
             "sale_price": float(post.get("sale_price") or 0.0),
         }
 
@@ -145,21 +160,23 @@ class PremiumDecksController(http.Controller):
                     "deck": deck,
                     "categories": categories,
                     "user": request.env.user,
+                    **self._deck_limit_values(),
                 },
             )
 
+        listing_status, is_public = self._listing_values(post, deck=deck)
         write_vals = {
             "name": (post.get("name") or "").strip(),
             "description": (post.get("description") or "").strip(),
             "category": int(post.get("category")) if post.get("category") else False,
             "url": (post.get("url") or "").strip() or False,
-            "is_public": bool(post.get("is_public")),
-            "listing_status": post.get("listing_status") or deck.listing_status,
+            "is_public": is_public,
+            "listing_status": listing_status,
             "sale_price": float(post.get("sale_price") or 0.0),
         }
         # Approval: model only starts a cycle on False -> True.
         # Coherent listing: public+approved never stays Private.
-        if write_vals["is_public"] and write_vals["listing_status"] in (
+        if self._is_premium() and write_vals["is_public"] and write_vals["listing_status"] in (
                 "private", "unlisted", False):
             if deck.approval_status in (False, "approved") or self._is_admin():
                 write_vals["listing_status"] = (
@@ -167,7 +184,8 @@ class PremiumDecksController(http.Controller):
                     else "listed_free")
         if not write_vals["is_public"] and write_vals["listing_status"] in (
                 "listed_free", "listed_premium"):
-            write_vals["listing_status"] = "private"
+            write_vals["listing_status"] = (
+                "private" if self._is_premium() else "unlisted")
         deck.sudo().write(write_vals)
 
         # Add new cards (optional)
