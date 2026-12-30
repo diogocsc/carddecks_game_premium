@@ -241,8 +241,18 @@
 
                                     <div class="col-12">
                                         <label class="form-label" for="cards_text">Add cards (one per line)</label>
+                                        <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
+                                        <div t-if="card_limit_error" class="alert alert-warning" role="alert">
+                                            <span t-esc="card_limit_error"/>
+                                            <a href="/subscription" class="alert-link"><t t-if="is_en">Upgrade to Premium</t><t t-else="">Fazer upgrade para Premium</t></a>
+                                        </div>
                                         <textarea class="form-control" name="cards_text" id="cards_text" rows="6"
+                                                  t-att-disabled="'disabled' if not is_premium and cards_remaining == 0 else None"
                                                   placeholder="Card 1&#10;Card 2&#10;Card 3"></textarea>
+                                        <div t-if="not is_premium" class="form-text">
+                                            <t t-if="is_en">Free plan: <span t-esc="card_count"/>/<span t-esc="free_card_limit"/> cards. You can add <span t-esc="cards_remaining"/> more. Premium gives unlimited cards.</t>
+                                            <t t-else="">Plano Free: <span t-esc="card_count"/>/<span t-esc="free_card_limit"/> cartas. Podes adicionar mais <span t-esc="cards_remaining"/>. O Premium dá cartas sem limite.</t>
+                                        </div>
                                     </div>
                                 </div>
 

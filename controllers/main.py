@@ -20,6 +20,7 @@ class PremiumDecksController(http.Controller):
             "is_premium": self._is_premium(),
             "can_create": Deck.can_user_create_deck(request.env.user),
             "free_deck_limit": Deck.free_deck_limit(),
+            "free_card_limit": Deck.free_card_limit(),
             "created_deck_count": Deck.user_created_deck_count(request.env.user),
         }
 
@@ -36,6 +37,41 @@ class PremiumDecksController(http.Controller):
         if listing == "private":
             listing = "unlisted"
         return listing, listing == "listed_free"
+
+    def _card_lines(self, post):
+        return [line.strip() for line in
+                (post.get("cards_text") or "").splitlines() if line.strip()]
+
+    def _card_limit_error(self, current, adding):
+        """PT/EN message when a Free deck would exceed the card limit."""
+        if self._is_premium():
+            return None
+        limit = request.env["carddecks.deck"].sudo().free_card_limit()
+        if current + adding <= limit:
+            return None
+        remaining = max(0, limit - current)
+        if (request.context.get("lang") or "").startswith("en"):
+            return ("Free plan limit: a deck can have up to %s cards. "
+                    "This deck already has %s card(s), so you can add "
+                    "%s more. Nothing was saved. Upgrade to Premium "
+                    "for unlimited cards." % (limit, current, remaining))
+        return ("Limite do plano Free: um baralho pode ter até %s "
+                "cartas. Este baralho já tem %s carta(s), por isso só "
+                "podes adicionar mais %s. Nada foi guardado. Faz "
+                "upgrade para Premium para cartas sem limite."
+                % (limit, current, remaining))
+
+    def _render_editor(self, mode, deck=None, error=None):
+        categories = request.env["carddecks.category"].sudo().search([])
+        card_count = len(deck.cards) if deck else 0
+        limit = request.env["carddecks.deck"].sudo().free_card_limit()
+        return request.render(
+            "carddecks_game_premium.deck_edit_page",
+            {"mode": mode, "deck": deck, "categories": categories,
+             "user": request.env.user, "card_count": card_count,
+             "cards_remaining": max(0, limit - card_count),
+             "card_limit_error": error,
+             **self._deck_limit_values()})
 
     def _get_owned_deck(self, deck_id, allow_admin=False):
         deck = request.env["carddecks.deck"].sudo().browse(int(deck_id))
@@ -106,17 +142,11 @@ class PremiumDecksController(http.Controller):
                 {**limit_values, "limit_reached": True})
 
         if request.httprequest.method == "GET":
-            categories = request.env["carddecks.category"].sudo().search([])
-            return request.render(
-                "carddecks_game_premium.deck_edit_page",
-                {
-                    "mode": "create",
-                    "deck": None,
-                    "categories": categories,
-                    "user": user,
-                    **limit_values,
-                },
-            )
+            return self._render_editor("create")
+
+        error = self._card_limit_error(0, len(self._card_lines(post)))
+        if error:
+            return self._render_editor("create", error=error)
 
         listing_status, is_public = self._listing_values(post)
         values = {
@@ -135,13 +165,11 @@ class PremiumDecksController(http.Controller):
         deck = request.env["carddecks.deck"].sudo().create(values)
 
         # Optional: create cards from textarea (one per line)
-        cards_raw = (post.get("cards_text") or "").strip()
-        if cards_raw:
+        lines = self._card_lines(post)
+        if lines:
             Card = request.env["carddecks.card"].sudo()
-            for line in cards_raw.splitlines():
-                text = line.strip()
-                if text:
-                    Card.create({"cardText": text, "deck": deck.id})
+            Card.create([{"cardText": text, "deck": deck.id}
+                         for text in lines])
 
         return request.redirect("/my/decks")
 
@@ -152,17 +180,14 @@ class PremiumDecksController(http.Controller):
             return request.not_found()
 
         if request.httprequest.method == "GET":
-            categories = request.env["carddecks.category"].sudo().search([])
-            return request.render(
-                "carddecks_game_premium.deck_edit_page",
-                {
-                    "mode": "edit",
-                    "deck": deck,
-                    "categories": categories,
-                    "user": request.env.user,
-                    **self._deck_limit_values(),
-                },
-            )
+            return self._render_editor("edit", deck=deck)
+
+        # Validate before saving anything: an over-limit batch must
+        # not leave metadata saved with the cards silently dropped.
+        error = self._card_limit_error(
+            len(deck.cards), len(self._card_lines(post)))
+        if error:
+            return self._render_editor("edit", deck=deck, error=error)
 
         listing_status, is_public = self._listing_values(post, deck=deck)
         write_vals = {
@@ -189,13 +214,11 @@ class PremiumDecksController(http.Controller):
         deck.sudo().write(write_vals)
 
         # Add new cards (optional)
-        cards_raw = (post.get("cards_text") or "").strip()
-        if cards_raw:
+        lines = self._card_lines(post)
+        if lines:
             Card = request.env["carddecks.card"].sudo()
-            for line in cards_raw.splitlines():
-                text = line.strip()
-                if text:
-                    Card.create({"cardText": text, "deck": deck.id})
+            Card.create([{"cardText": text, "deck": deck.id}
+                         for text in lines])
 
         if deck.creator_user_id.id != request.env.user.id:
             return request.redirect(f"/my/deck/{deck.id}/edit")
