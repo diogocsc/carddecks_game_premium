@@ -46,7 +46,7 @@
                                 <p class="text-muted mb-0">Create, edit, delete and publish your decks.</p>
                             </div>
                             <div class="d-flex gap-2">
-                                <a href="/my/deck/new" class="btn btn-success">
+                                <a t-if="is_premium" href="/my/deck/new" class="btn btn-success">
                                     <i class="fa fa-plus me-1"></i>New Deck
                                 </a>
                                 <a href="/decks" class="btn btn-outline-secondary">
@@ -62,6 +62,18 @@
                             </div>
                         </t>
 
+                        <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
+                        <div t-if="not is_premium" class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2" role="alert">
+                            <span>
+                                <t t-if="is_en">Creating and managing your own decks is a Premium feature. Your purchased and played decks are below.</t>
+                                <t t-else="">Criar e gerir os teus próprios baralhos é uma funcionalidade Premium. Os teus baralhos comprados e jogados estão abaixo.</t>
+                            </span>
+                            <a href="/subscription" class="btn btn-primary btn-sm">
+                                <t t-if="is_en">Upgrade to Premium</t><t t-else="">Fazer upgrade para Premium</t>
+                            </a>
+                        </div>
+
+                        <h2 class="h4 mt-4 mb-3"><i class="fa fa-pencil-square-o me-1"></i><t t-if="is_en">Created by me</t><t t-else="">Criados por mim</t></h2>
                         <t t-if="not decks">
                             <div class="alert alert-info">
                                 You don't have any decks yet. Click <strong>New Deck</strong> to create one.
@@ -94,10 +106,10 @@
                                             </div>
 
                                             <div class="d-flex gap-2">
-                                                <a t-attf-href="/my/deck/#{deck.id}/edit" class="btn btn-primary btn-sm w-100">
+                                                <a t-if="is_premium" t-attf-href="/my/deck/#{deck.id}/edit" class="btn btn-primary btn-sm w-100 my-deck-edit-link">
                                                     <i class="fa fa-edit me-1"></i>Edit
                                                 </a>
-                                                <form t-attf-action="/my/deck/#{deck.id}/delete" method="post" class="w-100"
+                                                <form t-if="is_premium" t-attf-action="/my/deck/#{deck.id}/delete" method="post" class="w-100"
                                                       onsubmit="return confirm('Delete this deck and all its cards?');">
                                                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                                                     <button type="submit" class="btn btn-outline-danger btn-sm w-100">
@@ -108,6 +120,36 @@
                                         </div>
                                     </div>
                                 </div>
+                            </t>
+                        </div>
+
+                        <h2 class="h4 mt-5 mb-3"><i class="fa fa-shopping-bag me-1"></i><t t-if="is_en">Purchased</t><t t-else="">Comprados</t></h2>
+                        <p t-if="not purchased_decks" class="text-muted"><t t-if="is_en">You have not bought any deck yet.</t><t t-else="">Ainda não compraste nenhum baralho.</t></p>
+                        <div class="row">
+                            <t t-foreach="purchased_decks" t-as="deck">
+                                <div class="col-md-6 col-lg-4 mb-4"><div class="card h-100"><div class="card-body d-flex flex-column">
+                                    <h5 class="card-title" t-esc="deck.name"/>
+                                    <p class="card-text text-muted flex-grow-1" t-esc="deck.description"/>
+                                    <div class="d-flex gap-2">
+                                        <a t-attf-href="/deck/#{deck.id}/play" class="btn btn-success btn-sm w-100"><i class="fa fa-play me-1"></i><t t-if="is_en">Play</t><t t-else="">Jogar</t></a>
+                                        <a t-attf-href="/deck/#{deck.id}/audio" class="btn btn-outline-primary btn-sm w-100"><i class="fa fa-headphones me-1"></i><t t-if="is_en">Listen</t><t t-else="">Ouvir</t></a>
+                                    </div>
+                                </div></div></div>
+                            </t>
+                        </div>
+
+                        <h2 class="h4 mt-5 mb-3"><i class="fa fa-history me-1"></i><t t-if="is_en">Already played</t><t t-else="">Já jogados</t></h2>
+                        <p t-if="not played_decks" class="text-muted"><t t-if="is_en">Decks you play will appear here.</t><t t-else="">Os baralhos que jogares vão aparecer aqui.</t></p>
+                        <div class="row">
+                            <t t-foreach="played_decks" t-as="deck">
+                                <div class="col-md-6 col-lg-4 mb-4"><div class="card h-100"><div class="card-body d-flex flex-column">
+                                    <h5 class="card-title" t-esc="deck.name"/>
+                                    <p class="card-text text-muted flex-grow-1" t-esc="deck.description"/>
+                                    <div class="d-flex gap-2">
+                                        <a t-attf-href="/deck/#{deck.id}/play" class="btn btn-success btn-sm w-100"><i class="fa fa-play me-1"></i><t t-if="is_en">Play again</t><t t-else="">Jogar outra vez</t></a>
+                                        <a t-attf-href="/deck/#{deck.id}/audio" class="btn btn-outline-primary btn-sm w-100"><i class="fa fa-headphones me-1"></i><t t-if="is_en">Listen</t><t t-else="">Ouvir</t></a>
+                                    </div>
+                                </div></div></div>
                             </t>
                         </div>
                     </div>

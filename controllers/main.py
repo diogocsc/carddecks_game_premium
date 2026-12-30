@@ -41,19 +41,42 @@ class PremiumDecksController(http.Controller):
     @http.route("/my/decks", type="http", auth="user", website=True)
     def my_decks(self, **kwargs):
         user = request.env.user
-        if not self._is_admin() and not request.env[
-                "user.subscription"].sudo().user_has_premium_access(user.id):
-            return request.render(
-                "carddecks_game_premium.premium_required_page",
-                {"user": user},
-            )
+        is_premium = self._is_admin() or request.env[
+            "user.subscription"].sudo().user_has_premium_access(user.id)
         decks = request.env["carddecks.deck"].sudo().search(
             [("creator_user_id", "=", user.id)],
             order="creation_date desc, id desc",
         )
+        purchased_decks = request.env["carddecks.deck"].sudo().browse()
+        Entitlement = request.env.get("carddecks_marketplace.entitlement")
+        if Entitlement is not None:
+            entitlements = Entitlement.sudo().search(
+                [("user_id", "=", user.id), ("active", "=", True)],
+                order="create_date desc, id desc",
+            )
+            purchased_decks = entitlements.mapped("deck_id").filtered(
+                lambda deck: deck.exists() and deck.id not in decks.ids)
+        played_decks = request.env["carddecks.deck"].sudo().browse()
+        History = request.env.get("carddecks.deck.play.history")
+        if History is not None:
+            histories = History.sudo().search(
+                [("user_id", "=", user.id)],
+                order="last_played_date desc, id desc",
+            )
+            seen_ids = set(decks.ids) | set(purchased_decks.ids)
+            played_ids = []
+            for history in histories:
+                deck = history.deck_id
+                if deck.exists() and deck.id not in seen_ids:
+                    seen_ids.add(deck.id)
+                    played_ids.append(deck.id)
+            if played_ids:
+                played_decks = request.env["carddecks.deck"].sudo().browse(played_ids)
         return request.render(
             "carddecks_game_premium.my_decks_page",
-            {"decks": decks, "user": user,
+            {"decks": decks, "purchased_decks": purchased_decks,
+             "played_decks": played_decks, "is_premium": is_premium,
+             "user": user,
              "delete_blocked": bool(kwargs.get("delete_blocked"))},
         )
 
