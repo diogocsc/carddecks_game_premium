@@ -1,6 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <data>
+        <template id="premium_required_page" name="Premium Required">
+            <t t-call="website.layout">
+                <div id="wrap">
+                    <div class="container py-5">
+                        <div class="row justify-content-center">
+                            <div class="col-lg-7">
+                                <div class="card shadow-sm border-0">
+                                    <div class="card-body p-4 p-md-5 text-center">
+                                        <div class="display-6 mb-3">✨</div>
+                                        <t t-if="not ((request.context.get('lang') or '').startswith('en'))">
+                                            <h1 class="h3 mb-3">Os Meus Baralhos é uma funcionalidade Premium</h1>
+                                            <p class="text-muted mb-4">Com o plano Premium podes criar, editar, publicar e gerir os teus próprios baralhos. Faz upgrade para desbloquear esta área.</p>
+                                            <div class="d-flex flex-wrap justify-content-center gap-2">
+                                                <a href="/subscription" class="btn btn-primary btn-lg">Fazer upgrade para Premium</a>
+                                                <a href="/decks" class="btn btn-outline-secondary btn-lg">Voltar aos baralhos</a>
+                                            </div>
+                                        </t>
+                                        <t t-else="">
+                                            <h1 class="h3 mb-3">My Decks is a Premium feature</h1>
+                                            <p class="text-muted mb-4">With Premium you can create, edit, publish and manage your own decks. Upgrade to unlock this area.</p>
+                                            <div class="d-flex flex-wrap justify-content-center gap-2">
+                                                <a href="/subscription" class="btn btn-primary btn-lg">Upgrade to Premium</a>
+                                                <a href="/decks" class="btn btn-outline-secondary btn-lg">Back to decks</a>
+                                            </div>
+                                        </t>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </t>
+        </template>
+
         <template id="my_decks_page" name="My Decks">
             <t t-call="website.layout">
                 <link rel="stylesheet" type="text/css" href="/carddecks_game_premium/static/src/css/premium_decks.css"/>

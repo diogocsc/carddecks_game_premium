@@ -40,8 +40,13 @@ class PremiumDecksController(http.Controller):
 
     @http.route("/my/decks", type="http", auth="user", website=True)
     def my_decks(self, **kwargs):
-        self._require_premium()
         user = request.env.user
+        if not self._is_admin() and not request.env[
+                "user.subscription"].sudo().user_has_premium_access(user.id):
+            return request.render(
+                "carddecks_game_premium.premium_required_page",
+                {"user": user},
+            )
         decks = request.env["carddecks.deck"].sudo().search(
             [("creator_user_id", "=", user.id)],
             order="creation_date desc, id desc",
