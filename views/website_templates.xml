@@ -225,12 +225,16 @@
                                         <t t-set="is_en_lang" t-value="((request.context.get('lang') or '').startswith('en'))"/>
                                         <label class="form-label"><t t-if="is_en_lang">Deck languages</t><t t-else="">Línguas do baralho</t></label>
                                         <div class="d-flex flex-wrap gap-3">
-                                            <t t-foreach="deck_languages" t-as="lang">
+                                            <!-- NOT t-as="lang": lang is the website layout's
+                                                 language-code string; overwriting it with a
+                                                 res.lang record 500s website.layout
+                                                 ('res.lang' object has no attribute 'replace'). -->
+                                            <t t-foreach="deck_languages" t-as="deck_lang">
                                                 <div class="form-check">
                                                     <input class="form-check-input" type="checkbox" name="language_ids"
-                                                           t-att-id="'language_%s' % lang.id" t-att-value="lang.id"
-                                                           t-att-checked="lang.id in selected_language_ids"/>
-                                                    <label class="form-check-label" t-att-for="'language_%s' % lang.id" t-esc="lang.name"/>
+                                                           t-att-id="'language_%s' % deck_lang.id" t-att-value="deck_lang.id"
+                                                           t-att-checked="deck_lang.id in selected_language_ids"/>
+                                                    <label class="form-check-label" t-att-for="'language_%s' % deck_lang.id" t-esc="deck_lang.name"/>
                                                 </div>
                                             </t>
                                         </div>
