@@ -87,6 +87,7 @@
                                             <div class="d-flex justify-content-between align-items-start mb-2">
                                                 <h5 class="card-title mb-0" t-esc="deck.name"/>
                                                 <span class="badge bg-light text-dark border" t-esc="deck.listing_status"/>
+                                                <span t-if="deck.is_language_restricted()" class="badge bg-light text-dark border"><i class="fa fa-language me-1"></i><span t-esc="deck.language_label(request.context.get('lang'))"/></span>
                                             </div>
                                             <p class="card-text text-muted flex-grow-1" t-esc="deck.description"/>
 
@@ -218,6 +219,29 @@
                                     <div class="col-12">
                                         <label class="form-label" for="description">Description</label>
                                         <textarea class="form-control" name="description" id="description" rows="3"><t t-esc="deck.description if deck else ''"/></textarea>
+                                    </div>
+
+                                    <div class="col-12">
+                                        <t t-set="is_en_lang" t-value="((request.context.get('lang') or '').startswith('en'))"/>
+                                        <label class="form-label"><t t-if="is_en_lang">Deck languages</t><t t-else="">Línguas do baralho</t></label>
+                                        <div class="d-flex flex-wrap gap-3">
+                                            <t t-foreach="languages" t-as="lang">
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="checkbox" name="language_ids"
+                                                           t-att-id="'language_%s' % lang.id" t-att-value="lang.id"
+                                                           t-att-checked="lang.id in selected_language_ids"/>
+                                                    <label class="form-check-label" t-att-for="'language_%s' % lang.id" t-esc="lang.name"/>
+                                                </div>
+                                            </t>
+                                        </div>
+                                        <div class="form-text">
+                                            <t t-if="is_en_lang">All installed languages are selected by default. Untick a language when this deck only exists in the others (e.g. Portuguese only); visitors then see which language it is in.</t>
+                                            <t t-else="">Por omissão estão selecionadas todas as línguas instaladas. Desmarca uma língua quando o baralho só existe nas outras (ex.: só em português); os visitantes passam a ver em que língua está.</t>
+                                        </div>
+                                        <div t-if="suggested_language_codes" class="form-text">
+                                            <t t-if="is_en_lang">Suggestion from the card texts: <strong t-esc="', '.join(suggested_language_codes).upper()"/> — please confirm before saving.</t>
+                                            <t t-else="">Sugestão a partir dos textos das cartas: <strong t-esc="', '.join(suggested_language_codes).upper()"/> — confirma antes de guardar.</t>
+                                        </div>
                                     </div>
 
                                     <div class="col-md-4">

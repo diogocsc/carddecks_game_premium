@@ -39,6 +39,35 @@ class PremiumDecksController(http.Controller):
             listing = "unlisted"
         return listing, listing == "listed_free"
 
+    def _website_languages(self):
+        """Languages installed on this website (all active if none)."""
+        langs = request.website.sudo().language_ids.filtered("active") \
+            if getattr(request, "website", None) else None
+        if not langs:
+            langs = request.env["res.lang"].sudo().search(
+                [("active", "=", True)], order="id")
+        return langs
+
+    def _selected_language_ids(self):
+        """(ids, error): checked deck languages, at least one."""
+        allowed = self._website_languages()
+        raw = request.httprequest.form.getlist("language_ids")
+        ids = []
+        for value in raw:
+            try:
+                lang_id = int(value)
+            except (TypeError, ValueError):
+                continue
+            if lang_id in allowed.ids and lang_id not in ids:
+                ids.append(lang_id)
+        if ids:
+            return ids, None
+        if (request.context.get("lang") or "").startswith("en"):
+            return [], ("Select at least one language for this deck. "
+                        "Nothing was saved.")
+        return [], ("Seleciona pelo menos uma língua para este "
+                    "baralho. Nada foi guardado.")
+
     def _card_lines(self, post):
         return [line.strip() for line in
                 (post.get("cards_text") or "").splitlines() if line.strip()]
@@ -93,9 +122,20 @@ class PremiumDecksController(http.Controller):
         categories = request.env["carddecks.category"].sudo().search([])
         card_count = len(deck.cards) if deck else 0
         limit = request.env["carddecks.deck"].sudo().free_card_limit()
+        languages = self._website_languages()
+        if deck:
+            selected = [lang.id for lang in deck.available_languages()
+                        if lang.id in languages.ids] or languages.ids
+            suggested = deck.suggested_language_codes()
+        else:
+            selected = languages.ids
+            suggested = []
         return request.render(
             "carddecks_game_premium.deck_edit_page",
             {"mode": mode, "deck": deck, "categories": categories,
+             "languages": languages,
+             "selected_language_ids": selected,
+             "suggested_language_codes": suggested,
              "user": request.env.user, "card_count": card_count,
              "cards_remaining": max(0, limit - card_count),
              "card_limit_error": error,
@@ -177,6 +217,11 @@ class PremiumDecksController(http.Controller):
         if error:
             return self._render_editor("create", error=error)
 
+        language_ids, language_error = self._selected_language_ids()
+        if language_error:
+            return self._render_editor(
+                "create", upload_error=language_error)
+
         cover_vals, upload_error = self._uploaded_image("cover_file")
         if upload_error:
             return self._render_editor(
@@ -194,6 +239,7 @@ class PremiumDecksController(http.Controller):
             "approval_status": "draft" if is_public else "approved",
             "listing_status": listing_status,
             "sale_price": float(post.get("sale_price") or 0.0),
+            "language_ids": [(6, 0, language_ids)],
         }
         values.update(cover_vals)
 
@@ -224,6 +270,11 @@ class PremiumDecksController(http.Controller):
         if error:
             return self._render_editor("edit", deck=deck, error=error)
 
+        language_ids, language_error = self._selected_language_ids()
+        if language_error:
+            return self._render_editor(
+                "edit", deck=deck, upload_error=language_error)
+
         cover_vals, upload_error = self._uploaded_image("cover_file")
         if upload_error:
             return self._render_editor(
@@ -238,6 +289,7 @@ class PremiumDecksController(http.Controller):
             "is_public": is_public,
             "listing_status": listing_status,
             "sale_price": float(post.get("sale_price") or 0.0),
+            "language_ids": [(6, 0, language_ids)],
         }
         # Approval: model only starts a cycle on False -> True.
         # Coherent listing: public+approved never stays Private.
