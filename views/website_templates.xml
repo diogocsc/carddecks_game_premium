@@ -175,8 +175,11 @@
                         <div class="deck-editor-surface">
                             <form class="deck-editor-form"
                                   t-att-action="('/my/deck/new' if mode == 'create' else '/my/deck/%s/edit' % deck.id)"
-                                  method="post">
+                                  method="post" enctype="multipart/form-data">
                                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                <div t-if="upload_error" class="alert alert-danger" role="alert">
+                                    <span t-esc="upload_error"/>
+                                </div>
 
                                 <div class="row g-3">
                                     <div class="col-md-6">
@@ -205,7 +208,7 @@
                                         </div>
                                         <div class="mt-2">
                                             <label class="form-label" for="cover_upload">Enviar imagem / Upload image</label>
-                                            <input type="file" class="form-control" id="cover_upload"
+                                            <input type="file" class="form-control" id="cover_upload" name="cover_file"
                                                    accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml"
                                                    data-rg-upload="url"/>
                                             <div class="form-text rg-upload-status"></div>
@@ -338,8 +341,11 @@
 
                         <div class="card">
                             <div class="card-body">
-                                <form t-attf-action="/my/deck/#{deck.id}/card/#{card.id}/edit" method="post">
+                                <form t-attf-action="/my/deck/#{deck.id}/card/#{card.id}/edit" method="post" enctype="multipart/form-data">
                                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                    <div t-if="upload_error" class="alert alert-danger" role="alert">
+                                        <span t-esc="upload_error"/>
+                                    </div>
 
                                     <div class="row g-3">
                                         <div class="col-12">
@@ -352,7 +358,7 @@
                                             <input type="text" class="form-control" name="url" id="url" t-att-value="card.url or ''"/>
                                             <div class="mt-2">
                                                 <label class="form-label" for="card_upload">Enviar imagem / Upload image</label>
-                                                <input type="file" class="form-control" id="card_upload"
+                                                <input type="file" class="form-control" id="card_upload" name="card_file"
                                                        accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml"
                                                        data-rg-upload="url"/>
                                                 <div class="form-text rg-upload-status"></div>

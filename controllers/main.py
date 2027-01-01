@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import base64
 
 from odoo import http
 from odoo.http import request
@@ -61,7 +62,34 @@ class PremiumDecksController(http.Controller):
                 "upgrade para Premium para cartas sem limite."
                 % (limit, current, remaining))
 
-    def _render_editor(self, mode, deck=None, error=None):
+    def _uploaded_image(self, field_name):
+        """Server-side cover/card upload from the editor form.
+
+        The file field travels with Save (multipart), so the image
+        is committed to GitHub, registered in the DB and written
+        to the deck/card even when the editor JS upload never ran
+        or failed (staging deck 132 cover). When the JS upload
+        already succeeded it clears the file input, so this does
+        not duplicate it. Returns (values, error): values is {}
+        when no file was sent, else {'url':..., 'image':...}.
+        """
+        upload = request.httprequest.files.get(field_name)
+        if not upload or not upload.filename:
+            return {}, None
+        data = upload.read()
+        lang_en = (request.context.get("lang") or "").startswith("en")
+        try:
+            record = request.env["carddecks.image.upload"].sudo() \
+                .register_upload(upload.filename, data,
+                                 user=request.env.user,
+                                 lang_en=lang_en)
+        except UserError as exc:
+            return {}, str(exc)
+        return {"url": record.url,
+                "image": base64.b64encode(data)}, None
+
+    def _render_editor(self, mode, deck=None, error=None,
+                       upload_error=None):
         categories = request.env["carddecks.category"].sudo().search([])
         card_count = len(deck.cards) if deck else 0
         limit = request.env["carddecks.deck"].sudo().free_card_limit()
@@ -71,6 +99,7 @@ class PremiumDecksController(http.Controller):
              "user": request.env.user, "card_count": card_count,
              "cards_remaining": max(0, limit - card_count),
              "card_limit_error": error,
+             "upload_error": upload_error,
              **self._deck_limit_values()})
 
     def _get_owned_deck(self, deck_id, allow_admin=False):
@@ -148,6 +177,11 @@ class PremiumDecksController(http.Controller):
         if error:
             return self._render_editor("create", error=error)
 
+        cover_vals, upload_error = self._uploaded_image("cover_file")
+        if upload_error:
+            return self._render_editor(
+                "create", upload_error=upload_error)
+
         listing_status, is_public = self._listing_values(post)
         values = {
             "name": (post.get("name") or "").strip(),
@@ -161,6 +195,7 @@ class PremiumDecksController(http.Controller):
             "listing_status": listing_status,
             "sale_price": float(post.get("sale_price") or 0.0),
         }
+        values.update(cover_vals)
 
         deck = request.env["carddecks.deck"].sudo().create(values)
 
@@ -189,6 +224,11 @@ class PremiumDecksController(http.Controller):
         if error:
             return self._render_editor("edit", deck=deck, error=error)
 
+        cover_vals, upload_error = self._uploaded_image("cover_file")
+        if upload_error:
+            return self._render_editor(
+                "edit", deck=deck, upload_error=upload_error)
+
         listing_status, is_public = self._listing_values(post, deck=deck)
         write_vals = {
             "name": (post.get("name") or "").strip(),
@@ -211,6 +251,7 @@ class PremiumDecksController(http.Controller):
                 "listed_free", "listed_premium"):
             write_vals["listing_status"] = (
                 "private" if self._is_premium() else "unlisted")
+        write_vals.update(cover_vals)
         deck.sudo().write(write_vals)
 
         # Add new cards (optional)
@@ -264,9 +305,18 @@ class PremiumDecksController(http.Controller):
             categories = request.env["carddecks.category"].sudo().search([])
             return request.render(
                 "carddecks_game_premium.card_edit_page",
-                {"deck": deck, "card": card, "categories": categories, "user": request.env.user},
+                {"deck": deck, "card": card, "categories": categories, "user": request.env.user, "upload_error": None},
             )
 
+        card_vals, upload_error = self._uploaded_image("card_file")
+        if upload_error:
+            categories = request.env["carddecks.category"].sudo().search([])
+            return request.render(
+                "carddecks_game_premium.card_edit_page",
+                {"deck": deck, "card": card,
+                 "categories": categories, "user": request.env.user,
+                 "upload_error": upload_error},
+            )
         write_vals = {
             "cardText": (post.get("cardText") or "").strip(),
             "url": (post.get("url") or "").strip() or False,
@@ -274,6 +324,7 @@ class PremiumDecksController(http.Controller):
             "category": int(post.get("category")) if post.get("category") else False,
             "image_has_text_below": bool(post.get("image_has_text_below")),
         }
+        write_vals.update(card_vals)
         if write_vals["cardText"]:
             card.sudo().write(write_vals)
         return request.redirect(f"/my/deck/{deck.id}/edit")
