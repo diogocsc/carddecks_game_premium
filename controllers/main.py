@@ -133,7 +133,11 @@ class PremiumDecksController(http.Controller):
         return request.render(
             "carddecks_game_premium.deck_edit_page",
             {"mode": mode, "deck": deck, "categories": categories,
-             "languages": languages,
+             # NOT "languages": website.layout injects its own
+             # "languages" (list of (code, name) tuples for the
+             # language selector), which overwrote this recordset
+             # and made the editor 500 on lang.id.
+             "deck_languages": languages,
              "selected_language_ids": selected,
              "suggested_language_codes": suggested,
              "user": request.env.user, "card_count": card_count,

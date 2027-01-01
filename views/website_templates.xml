@@ -225,7 +225,7 @@
                                         <t t-set="is_en_lang" t-value="((request.context.get('lang') or '').startswith('en'))"/>
                                         <label class="form-label"><t t-if="is_en_lang">Deck languages</t><t t-else="">Línguas do baralho</t></label>
                                         <div class="d-flex flex-wrap gap-3">
-                                            <t t-foreach="languages" t-as="lang">
+                                            <t t-foreach="deck_languages" t-as="lang">
                                                 <div class="form-check">
                                                     <input class="form-check-input" type="checkbox" name="language_ids"
                                                            t-att-id="'language_%s' % lang.id" t-att-value="lang.id"
