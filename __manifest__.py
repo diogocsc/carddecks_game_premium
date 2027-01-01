@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     "name": "Card Decks Game Premium",
-    "version": "16.0.0.0.9",
+    "version": "16.0.0.0.10",
     "author": "Diogo Cordeiro",
     "summary": "Premium users manage their own card decks",
     "category": "Services/Card Decks",
@@ -11,6 +11,8 @@
         "carddecks",
         "carddecks_game",
         "subscription_plans",
+        # carddecks_images: editor image upload + /rg-images/ proxy
+        "carddecks_images",
     ],
     "data": [
         "security/ir.model.access.csv",

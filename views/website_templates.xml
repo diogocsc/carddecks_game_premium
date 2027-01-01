@@ -197,11 +197,19 @@
                                     </div>
                                     <div class="col-12">
                                         <label class="form-label" for="url">Deck Image URL</label>
-                                        <input type="url" class="form-control" name="url" id="url"
+                                        <input type="text" class="form-control" name="url" id="url"
                                                placeholder="https://example.com/image.jpg"
                                                t-att-value="deck.url if deck else ''"/>
                                         <div class="form-text">
                                             Optional. The image will be fetched and shown when the deck loads.
+                                        </div>
+                                        <div class="mt-2">
+                                            <label class="form-label" for="cover_upload">Enviar imagem / Upload image</label>
+                                            <input type="file" class="form-control" id="cover_upload"
+                                                   accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml"
+                                                   data-rg-upload="url"/>
+                                            <div class="form-text rg-upload-status"></div>
+                                            <div class="form-text"><a href="/my/images">As minhas imagens / My images</a></div>
                                         </div>
                                     </div>
                                     <div class="col-12">
@@ -341,7 +349,15 @@
                                         </div>
                                         <div class="col-md-6">
                                             <label class="form-label" for="url">Image URL</label>
-                                            <input type="url" class="form-control" name="url" id="url" t-att-value="card.url or ''"/>
+                                            <input type="text" class="form-control" name="url" id="url" t-att-value="card.url or ''"/>
+                                            <div class="mt-2">
+                                                <label class="form-label" for="card_upload">Enviar imagem / Upload image</label>
+                                                <input type="file" class="form-control" id="card_upload"
+                                                       accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml"
+                                                       data-rg-upload="url"/>
+                                                <div class="form-text rg-upload-status"></div>
+                                                <div class="form-text"><a href="/my/images">As minhas imagens / My images</a></div>
+                                            </div>
                                         </div>
                                         <div class="col-md-6">
                                             <label class="form-label" for="source">Source</label>
