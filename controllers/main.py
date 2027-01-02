@@ -372,12 +372,19 @@ class PremiumDecksController(http.Controller):
             if field_name in deck._fields:
                 defaults[field_name] = value
         try:
-            # copy() also copies the cards (One2many). Context
-            # flags: no approval emails/re-approval for a private
-            # copy whose cards are then re-translated below.
+            # Deck.copy() does NOT copy cards: the One2many
+            # `cards` field has copy=False (Odoo default), so
+            # each card is copied explicitly below, pointing at
+            # the new deck. Context flags: no approval
+            # emails/re-approval for a private copy whose cards
+            # are then re-translated below.
             new_deck = deck.sudo().with_context(
                 skip_deck_approval_emails=True,
                 skip_deck_reapproval=True).copy(defaults)
+            for card in deck.cards.sorted("id"):
+                card.sudo().with_context(
+                    skip_deck_reapproval=True).copy(
+                        {"deck": new_deck.id})
             self._restore_copy_translations(deck, new_deck)
         except UserError:
             # Free deck/card limit hit between check and copy:
