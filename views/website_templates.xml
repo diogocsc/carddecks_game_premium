@@ -366,7 +366,7 @@
             <t t-call="website.layout">
                 <link rel="stylesheet" type="text/css" href="/carddecks_game_premium/static/src/css/premium_decks.css"/>
                 <div id="wrap" class="premium-decks">
-                    <div class="container mt-0 mb-5">
+                    <div class="container-fluid mt-0 mb-5 px-3 px-md-4">
                         <div class="d-flex justify-content-between align-items-center mb-3">
                             <div>
                                 <h1 class="mb-1">Edit Card</h1>
@@ -379,9 +379,8 @@
                             </a>
                         </div>
 
-                        <div class="card">
-                            <div class="card-body">
-                                <form t-attf-action="/my/deck/#{deck.id}/card/#{card.id}/edit" method="post" enctype="multipart/form-data">
+                        <div class="deck-editor-surface">
+                            <form class="deck-editor-form" t-attf-action="/my/deck/#{deck.id}/card/#{card.id}/edit" method="post" enctype="multipart/form-data">
                                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                                     <div t-if="upload_error" class="alert alert-danger" role="alert">
                                         <span t-esc="upload_error"/>
@@ -439,7 +438,6 @@
                                         <a t-attf-href="/my/deck/#{deck.id}/edit" class="btn btn-outline-secondary">Cancel</a>
                                     </div>
                                 </form>
-                            </div>
                         </div>
                     </div>
                 </div>
