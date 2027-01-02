@@ -109,6 +109,17 @@
                                                 <a t-attf-href="/my/deck/#{deck.id}/edit" class="btn btn-primary btn-sm w-100 my-deck-edit-link">
                                                     <i class="fa fa-edit me-1"></i>Edit
                                                 </a>
+                                                <form t-if="can_create" t-attf-action="/my/deck/#{deck.id}/duplicate" method="post" class="w-100"
+                                                      t-att-onsubmit="'return confirm(\'Duplicate this deck? The copy starts private.\');' if is_en else 'return confirm(\'Duplicar este baralho? A cópia começa privada.\');'">
+                                                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                                    <button type="submit" class="btn btn-outline-primary btn-sm w-100">
+                                                        <i class="fa fa-copy me-1"></i><t t-if="is_en">Duplicate</t><t t-else="">Duplicar</t>
+                                                    </button>
+                                                </form>
+                                                <a t-else="" href="/subscription" class="btn btn-outline-secondary btn-sm w-100"
+                                                   t-att-title="'Free plan deck limit reached' if is_en else 'Limite de baralhos do plano Free atingido'">
+                                                    <i class="fa fa-copy me-1"></i><t t-if="is_en">Duplicate</t><t t-else="">Duplicar</t>
+                                                </a>
                                                 <form t-attf-action="/my/deck/#{deck.id}/delete" method="post" class="w-100"
                                                       onsubmit="return confirm('Delete this deck and all its cards?');">
                                                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>

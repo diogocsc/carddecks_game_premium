@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     "name": "Card Decks Game Premium",
-    "version": "16.0.0.0.15",
+    "version": "16.0.0.0.16",
     "author": "Diogo Cordeiro",
     "summary": "Premium users manage their own card decks",
     "category": "Services/Card Decks",

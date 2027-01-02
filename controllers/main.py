@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 import base64
 
-from odoo import http
+from odoo import fields, http
 from odoo.http import request
 from odoo.exceptions import AccessError, UserError
 
@@ -320,6 +320,98 @@ class PremiumDecksController(http.Controller):
         if deck.creator_user_id.id != request.env.user.id:
             return request.redirect(f"/my/deck/{deck.id}/edit")
         return request.redirect("/my/decks")
+
+    @http.route("/my/deck/<int:deck_id>/duplicate", type="http",
+                auth="user", website=True, methods=["POST"])
+    def deck_duplicate(self, deck_id, **post):
+        """Duplicate one of the user's own decks.
+
+        The copy is private/unlisted and not for sale or featured,
+        whatever the original's state; publishing it later goes
+        through the normal approval cycle. The Free deck limit is
+        the configurable one (can_user_create_deck + the model
+        create guard with its advisory lock), so a Free user at
+        the limit cannot duplicate either.
+        """
+        deck = self._get_owned_deck(deck_id)
+        if not deck:
+            return request.not_found()
+        limit_values = self._deck_limit_values()
+        if not limit_values["can_create"]:
+            return request.render(
+                "carddecks_game_premium.premium_required_page",
+                {**limit_values, "limit_reached": True})
+        is_en = (request.context.get("lang") or "").startswith("en")
+        is_premium = limit_values["is_premium"]
+        defaults = {
+            "name": "%s (%s)" % (deck.name or "",
+                                 "copy" if is_en else "cópia"),
+            "creator_user_id": request.env.user.id,
+            "is_user_created": True,
+            "is_public": False,
+            "listing_status": "private" if is_premium else "unlisted",
+            "approval_status": "approved",
+            "rejection_reason": False,
+            "is_featured": False,
+            "play_count": 0,
+            "last_played_date": False,
+            "creation_date": fields.Datetime.now(),
+        }
+        if not is_premium:
+            # A deck created while Premium, duplicated on Free,
+            # becomes a Free deck (model rejects other types).
+            defaults["deck_type"] = "free"
+        # Marketplace fields live in carddecks_marketplace, which
+        # this module does not depend on: reset only if present,
+        # so the copy is never silently put up for sale.
+        for field_name, value in (
+                ("marketplace_for_sale", False),
+                ("marketplace_for_sale_credits", False),
+                ("marketplace_sales_count", 0),
+                ("marketplace_previous_listing_status", False)):
+            if field_name in deck._fields:
+                defaults[field_name] = value
+        try:
+            # copy() also copies the cards (One2many). Context
+            # flags: no approval emails/re-approval for a private
+            # copy whose cards are then re-translated below.
+            new_deck = deck.sudo().with_context(
+                skip_deck_approval_emails=True,
+                skip_deck_reapproval=True).copy(defaults)
+            self._restore_copy_translations(deck, new_deck)
+        except UserError:
+            # Free deck/card limit hit between check and copy:
+            # nothing is kept, show the limit page.
+            request.env.cr.rollback()
+            return request.render(
+                "carddecks_game_premium.premium_required_page",
+                {**self._deck_limit_values(), "limit_reached": True})
+        return request.redirect("/my/deck/%s/edit" % new_deck.id)
+
+    def _restore_copy_translations(self, deck, new_deck):
+        """copy() keeps only the current language of translated
+        fields; restore name/description and card text/source in
+        every website language from the original."""
+        old_cards = deck.cards.sorted("id")
+        new_cards = new_deck.cards.sorted("id")
+        for website_lang in self._website_languages():
+            code = website_lang.code
+            suffix = "copy" if code.startswith("en") else "cópia"
+            original = deck.with_context(lang=code)
+            new_deck.with_context(
+                lang=code,
+                skip_deck_approval_emails=True,
+                skip_deck_reapproval=True).sudo().write({
+                    "name": "%s (%s)" % (original.name or "", suffix),
+                    "description": original.description or False,
+                })
+            for old_card, new_card in zip(old_cards, new_cards):
+                old_local = old_card.with_context(lang=code)
+                new_card.with_context(
+                    lang=code, skip_deck_reapproval=True).sudo().write({
+                        "cardText": old_local.cardText,
+                        "source": old_local.source or False,
+                    })
 
     @http.route("/my/deck/<int:deck_id>/delete", type="http", auth="user", website=True, methods=["POST"])
     def deck_delete(self, deck_id, **post):
