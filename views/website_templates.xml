@@ -207,6 +207,7 @@
                                         <div class="form-text">
                                             Optional. The image will be fetched and shown when the deck loads.
                                         </div>
+                                        <t t-call="carddecks_images.rg_draw_editor"/>
                                         <div class="mt-2">
                                             <label class="form-label" for="cover_upload">Enviar imagem / Upload image</label>
                                             <input type="file" class="form-control" id="cover_upload" name="cover_file"
@@ -384,6 +385,7 @@
                                         <div class="col-md-6">
                                             <label class="form-label" for="url">Image URL</label>
                                             <input type="text" class="form-control" name="url" id="url" t-att-value="card.url or ''"/>
+                                            <t t-call="carddecks_images.rg_draw_editor"/>
                                             <div class="mt-2">
                                                 <label class="form-label" for="card_upload">Enviar imagem / Upload image</label>
                                                 <input type="file" class="form-control" id="card_upload" name="card_file"
